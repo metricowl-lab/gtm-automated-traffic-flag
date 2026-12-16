@@ -1,6 +1,11 @@
 homepage: "https://www.metricowl.co.uk/gtm-templates"
 documentation: "https://github.com/metricowl-lab/gtm-automated-traffic-flag#readme"
 versions:
+  - sha: 1e27fb39e7e10a33da07ad4d620de5f2c9b34dde
+    changeNotes: |-
+      Tag Manager no longer lets templates read the navigator object, so imports failed.
+      Browser details now come from two JavaScript Variables (navigator.webdriver, navigator.userAgent), picked in two new fields.
+      No permissions needed.
   - sha: c600c969e5c6cd5d8d1e00258fa46b39987b3c07
     changeNotes: |-
       Template name now starts with Metric Owl and says whether it's a tag or a variable.
