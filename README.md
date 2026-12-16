@@ -9,9 +9,10 @@ GA4 already excludes traffic from known bots and spiders, but not everything aut
 ## Set up
 
 1. Add the template from the gallery, or import `template.tpl` under **Templates**.
-2. Create a variable from it, for example **Automated traffic**.
-3. To keep it out: set **Return** to **true or false**, and create a trigger exception on your tags where `{{Automated traffic}}` equals `true`.
-4. To measure it first: set **Return** to the label, and send it to GA4 as a parameter such as `traffic_flag`, then register it as a custom dimension.
+2. Tag Manager doesn't let templates read the browser's `navigator` object, so add two **JavaScript Variable** variables: `navigator.webdriver` and `navigator.userAgent`.
+3. Create a variable from the template, for example **Automated traffic**, and pick those two in **Automation flag** and **User agent**.
+4. To keep it out: set **Return** to **true or false**, and create a trigger exception on your tags where `{{Automated traffic}}` equals `true`.
+5. To measure it first: set **Return** to the label, and send it to GA4 as a parameter such as `traffic_flag`, then register it as a custom dimension.
 
 ## What it checks, in order
 
@@ -30,7 +31,7 @@ Ordinary browsers return nothing, or the value you set. A plain "bot" match isn'
 
 ## Permissions
 
-Reads `navigator.webdriver` and `navigator.userAgent`.
+None. The browser details come in through the two JavaScript Variables you pick in its fields.
 
 ## Licence
 
