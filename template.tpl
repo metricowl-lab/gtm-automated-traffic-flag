@@ -34,6 +34,20 @@ ___TEMPLATE_PARAMETERS___
 
 [
   {
+    "type": "TEXT",
+    "name": "webdriver",
+    "displayName": "Automation flag",
+    "simpleValueType": true,
+    "help": "A JavaScript Variable reading navigator.webdriver (Variables, New, JavaScript Variable). Tag Manager doesn't let templates read the navigator object themselves."
+  },
+  {
+    "type": "TEXT",
+    "name": "userAgent",
+    "displayName": "User agent",
+    "simpleValueType": true,
+    "help": "A JavaScript Variable reading navigator.userAgent."
+  },
+  {
     "type": "SELECT",
     "name": "output",
     "displayName": "Return",
@@ -71,11 +85,10 @@ ___TEMPLATE_PARAMETERS___
 
 ___SANDBOXED_JS_FOR_WEB_TEMPLATE___
 
-const copyFromWindow = require('copyFromWindow');
 const makeString = require('makeString');
 
-// navigator.webdriver is true when a browser is controlled by automation, such as Selenium,
-// Puppeteer or Playwright. The user agent catches headless browsers and declared crawlers.
+// navigator.webdriver (passed in from a JavaScript Variable, as templates can't read navigator) is
+// true when a browser is controlled by automation, such as Selenium, Puppeteer or Playwright. The user agent catches headless browsers and declared crawlers.
 const HEADLESS = ['headlesschrome', 'phantomjs', 'slimerjs'];
 // Crawlers and testing tools that can run JavaScript, so can fire tags, plus '+http', which crawlers
 // put in their user agent to link to their documentation and ordinary browsers never do. A plain
@@ -92,9 +105,9 @@ const contains = function (text, list) {
 };
 
 let label;
-if (copyFromWindow('navigator.webdriver') === true) label = 'automated';
+if (data.webdriver === true || makeString(data.webdriver) === 'true') label = 'automated';
 else {
-  const ua = makeString(copyFromWindow('navigator.userAgent') || '').toLowerCase();
+  const ua = makeString(data.userAgent || '').toLowerCase();
   if (contains(ua, HEADLESS)) label = 'headless';
   else if (contains(ua, CRAWLERS)) label = 'crawler';
 }
@@ -106,150 +119,52 @@ return data.otherValue ? data.otherValue : undefined;
 
 ___WEB_PERMISSIONS___
 
-[
-  {
-    "instance": {
-      "key": {
-        "publicId": "access_globals",
-        "versionId": "1"
-      },
-      "param": [
-        {
-          "key": "keys",
-          "value": {
-            "type": 2,
-            "listItem": [
-              {
-                "type": 3,
-                "mapKey": [
-                  {
-                    "type": 1,
-                    "string": "key"
-                  },
-                  {
-                    "type": 1,
-                    "string": "read"
-                  },
-                  {
-                    "type": 1,
-                    "string": "write"
-                  },
-                  {
-                    "type": 1,
-                    "string": "execute"
-                  }
-                ],
-                "mapValue": [
-                  {
-                    "type": 1,
-                    "string": "navigator.webdriver"
-                  },
-                  {
-                    "type": 8,
-                    "boolean": true
-                  },
-                  {
-                    "type": 8,
-                    "boolean": false
-                  },
-                  {
-                    "type": 8,
-                    "boolean": false
-                  }
-                ]
-              },
-              {
-                "type": 3,
-                "mapKey": [
-                  {
-                    "type": 1,
-                    "string": "key"
-                  },
-                  {
-                    "type": 1,
-                    "string": "read"
-                  },
-                  {
-                    "type": 1,
-                    "string": "write"
-                  },
-                  {
-                    "type": 1,
-                    "string": "execute"
-                  }
-                ],
-                "mapValue": [
-                  {
-                    "type": 1,
-                    "string": "navigator.userAgent"
-                  },
-                  {
-                    "type": 8,
-                    "boolean": true
-                  },
-                  {
-                    "type": 8,
-                    "boolean": false
-                  },
-                  {
-                    "type": 8,
-                    "boolean": false
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      ]
-    },
-    "clientAnnotations": {
-      "isEditedByUser": true
-    },
-    "isRequired": true
-  }
-]
+[]
 
 
 ___TESTS___
 
+setup: |-
+  let browser = {};
+  const withBrowser = function (d) { d.webdriver = browser.webdriver; d.userAgent = browser.userAgent; return d; };
 scenarios:
 - name: An ordinary browser returns nothing
   code: |-
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? false : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36'; });
-    assertThat(runCode({output: 'label'})).isUndefined();
-    assertThat(runCode({output: 'label', otherValue: 'human'})).isEqualTo('human');
-    assertThat(runCode({output: 'boolean'})).isFalse();
+    browser = { webdriver: false, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isUndefined();
+    assertThat(runCode(withBrowser({output: 'label', otherValue: 'human'}))).isEqualTo('human');
+    assertThat(runCode(withBrowser({output: 'boolean'}))).isFalse();
 - name: Automation is flagged even with a normal user agent
   code: |-
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? true : 'Mozilla/5.0 Chrome/130.0'; });
-    assertThat(runCode({output: 'label'})).isEqualTo('automated');
-    assertThat(runCode({output: 'boolean'})).isTrue();
+    browser = { webdriver: true, userAgent: 'Mozilla/5.0 Chrome/130.0' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isEqualTo('automated');
+    assertThat(runCode(withBrowser({output: 'boolean'}))).isTrue();
 - name: Headless Chrome is flagged
   code: |-
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? undefined : 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/130.0 Safari/537.36'; });
-    assertThat(runCode({output: 'label'})).isEqualTo('headless');
+    browser = { webdriver: undefined, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/130.0 Safari/537.36' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isEqualTo('headless');
 - name: Crawlers and monitoring tools are flagged
   code: |-
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? false : 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'; });
-    assertThat(runCode({output: 'label'})).isEqualTo('crawler');
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? false : 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0 Safari/537.36 Chrome-Lighthouse'; });
-    assertThat(runCode({output: 'label'})).isEqualTo('crawler');
+    browser = { webdriver: false, userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isEqualTo('crawler');
+    browser = { webdriver: false, userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/130.0 Safari/537.36 Chrome-Lighthouse' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isEqualTo('crawler');
 - name: Phones with bot in the name aren't flagged
   code: |-
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? false : 'Mozilla/5.0 (Linux; Android 10; CUBOT X30 Build/QP1A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'; });
-    assertThat(runCode({output: 'label'})).isUndefined();
+    browser = { webdriver: false, userAgent: 'Mozilla/5.0 (Linux; Android 10; CUBOT X30 Build/QP1A) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isUndefined();
 - name: Unlisted crawlers with a +http link are flagged
   code: |-
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? false : 'Mozilla/5.0 (compatible; ExampleIndexer/1.0; +https://example.com/indexer)'; });
-    assertThat(runCode({output: 'label'})).isEqualTo('crawler');
+    browser = { webdriver: false, userAgent: 'Mozilla/5.0 (compatible; ExampleIndexer/1.0; +https://example.com/indexer)' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isEqualTo('crawler');
 - name: Google's URL inspection tool is flagged
   code: |-
-    mock('copyFromWindow', function (k) { return k === 'navigator.webdriver' ? false : 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0)'; });
-    assertThat(runCode({output: 'label'})).isEqualTo('crawler');
+    browser = { webdriver: false, userAgent: 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36 (compatible; Google-InspectionTool/1.0)' };
+    assertThat(runCode(withBrowser({output: 'label'}))).isEqualTo('crawler');
 - name: A missing user agent is treated as ordinary
   code: |-
-    mock('copyFromWindow', undefined);
-    assertThat(runCode({output: 'label'})).isUndefined();
+    browser = {};
+    assertThat(runCode(withBrowser({output: 'label'}))).isUndefined();
 
 
 ___NOTES___
